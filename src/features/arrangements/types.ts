@@ -89,15 +89,17 @@ export type ArrangementModelResponse =
       reply: string;
       arrangement: {
         hasArrangement: false;
+        action?: "ignore";
       };
     }
   | {
       reply: string;
       arrangement: {
         hasArrangement: true;
+        action?: "create" | "merge" | "complete";
         title: string;
         timeText: string;
-        status: "pending" | "scheduled";
+        status: "pending" | "scheduled" | "done";
         sourceText: string;
         mergeCandidateId?: string;
       };

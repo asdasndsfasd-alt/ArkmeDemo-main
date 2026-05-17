@@ -886,6 +886,7 @@ export default function Home({ currentPage, onNavigate }: HomeProps) {
           setArrangementTransientStatus(undefined);
           return;
         }
+        const detectedArrangement = response.arrangement;
 
         const sourceRef: ArrangementSourceRef = {
           type: source.type,
@@ -895,6 +896,28 @@ export default function Home({ currentPage, onNavigate }: HomeProps) {
           ...(source.messageId ? { messageId: source.messageId } : {}),
           ...(source.conversationId ? { conversationId: source.conversationId } : {}),
         };
+        if (detectedArrangement.action === "complete" && detectedArrangement.mergeCandidateId) {
+          updateArrangements((prev) =>
+            prev.map((item) =>
+              item.id === detectedArrangement.mergeCandidateId
+                ? {
+                    ...item,
+                    status: "done",
+                    sourceRefs: [
+                      ...item.sourceRefs,
+                      { ...sourceRef, text: detectedArrangement.sourceText },
+                    ],
+                    updatedAt: Date.now(),
+                  }
+                : item
+            )
+          );
+          setArrangementTransientStatus("absorbing");
+          triggerTodayArrangementSummary();
+          window.setTimeout(() => setArrangementTransientStatus(undefined), 1200);
+          return;
+        }
+
         const incoming = createArrangementFromModel(response, sourceRef);
         updateArrangements((prev) => {
           if (!incoming.mergeCandidateId) return [incoming, ...prev];

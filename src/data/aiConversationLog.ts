@@ -442,4 +442,137 @@ export const aiConversationLogEntries: AiConversationLogEntry[] = [
       "pnpm verify:answer 通过",
     ],
   },
+  {
+    timestamp: "2026-05-17 21:33:55 CST (+0800)",
+    userInput:
+      "反馈私聊安排中输入的是“晚上 10 点”，但安排里显示成了 20:00，询问为什么。",
+    aiFinalOutput:
+      "已定位并修复时间解析问题：原解析逻辑先命中“晚上”就直接设为默认 20:00，导致后面的“10点”没有覆盖；现在改为明确钟点优先解析，并在“下午 / 晚上 / 今晚”语境下把 1-11 点转换为 PM 时间，因此“晚上10点”会解析为 22:00。已补充回归测试。已生成的旧 20:00 安排属于本地存量数据，需要删除后重新识别，或在安排详情里手动编辑为 22:00。测试链接：Mobile Demo http://127.0.0.1:5173/ ，消息测试后台 http://127.0.0.1:5173/sendtest 。",
+    changedFiles: [
+      "src/features/arrangements/logic.ts",
+      "src/features/arrangements/arrangementLogic.test.ts",
+      "docs/codex-logs/candidate-黄俊康-吴彦祖-23214-20260516T145641-59367283.md",
+      "src/data/aiConversationLog.ts",
+    ],
+    verification: [
+      "TDD red：新增“晚上10点”解析测试首次失败，实际返回 20:00，期望 22:00",
+      "pnpm test src/features/arrangements/arrangementLogic.test.ts 通过，13 个测试通过",
+      "pnpm test 通过，2 个测试文件 15 个测试通过",
+      "pnpm lint 通过",
+      "pnpm build 通过",
+      "pnpm verify:answer 通过",
+    ],
+  },
+  {
+    timestamp: "2026-05-17 21:39:14 CST (+0800)",
+    userInput:
+      "用户 A 说：“晚上 10 点提醒我开会。”那么就是在 10 点钟的时候，我需要提醒用户 A 开会。询问当前 Prompt 是怎么写的，并指出这个应该能用大模型识别出来。",
+    aiFinalOutput:
+      "已定位并修复 Prompt 视角问题：原 Prompt 只要求识别当前用户相关安排和“对方请求 + 当前用户承诺”，但没有明确说明私聊/群聊里“我”应按说话人视角理解，容易把“用户 A 说提醒我开会”误解为当前用户自己开会。现已在 `server/arrangementPrompt.mjs` 增加规则：对方消息里的“我”指对方，当前用户消息里的“我”才指当前用户；如果对方说“提醒我/叫我/到点喊我做某事”且当前用户已承诺，应生成“提醒用户 A 开会”这类安排。已补充 Prompt 回归测试，并同时保留此前“晚上10点”解析为 22:00 的修复。",
+    changedFiles: [
+      "server/arrangementPrompt.mjs",
+      "server/arrangementParser.test.mjs",
+      "src/features/arrangements/logic.ts",
+      "src/features/arrangements/arrangementLogic.test.ts",
+      "docs/codex-logs/candidate-黄俊康-吴彦祖-23214-20260516T145641-59367283.md",
+      "src/data/aiConversationLog.ts",
+    ],
+    verification: [
+      "TDD red：新增“私聊代词按说话人视角解析”的 Prompt 测试首次失败，Prompt 未包含“对方消息里的‘我’指对方”",
+      "pnpm test server/arrangementParser.test.mjs 通过，3 个测试通过",
+      "pnpm test 通过，2 个测试文件 16 个测试通过",
+      "pnpm lint 通过",
+      "pnpm build 通过",
+      "pnpm verify:answer 通过",
+    ],
+  },
+  {
+    timestamp: "2026-05-17 21:46:00 CST (+0800)",
+    userInput:
+      "根据 `C:\\Users\\23214\\Desktop\\即我产品面试\\prompt方法论.md` 优化安排识别 Prompt，要求能识别意图；承诺表达可能是 OK、好、好嘞；任务已经完成时要自动识别为已完成；覆盖个人聊天、私聊一对一安排、群聊中落到我身上的任务。",
+    aiFinalOutput:
+      "已按 Prompt 方法论重写服务端安排识别 Prompt：恢复 `server/arrangementPrompt.mjs` 为正常中文 UTF-8；按背景、任务、约束、动作、Few-shot 结构组织提示词；新增 action 体系 `create / merge / complete / ignore`；明确 OK、好、好的、好嘞、可以、收到、没问题、我来等承诺词；明确已完成、做完了、弄好了、已经买了、已经去了等完成态词库；补充私聊代词视角、提醒对方、群聊 @ 当前用户 / 点名 / 大家共同参与 / 主动承诺等规则。前端解析已支持 `action: \"complete\"`，模型匹配已有安排后会把该安排标记为已完成并追加来源，而不是新建一条安排。",
+    changedFiles: [
+      "server/arrangementPrompt.mjs",
+      "server/arrangementParser.test.mjs",
+      "src/features/arrangements/types.ts",
+      "src/features/arrangements/logic.ts",
+      "src/features/arrangements/arrangementLogic.test.ts",
+      "src/pages/Home.tsx",
+      "docs/codex-logs/candidate-黄俊康-吴彦祖-23214-20260516T145641-59367283.md",
+      "src/data/aiConversationLog.ts",
+    ],
+    verification: [
+      "TDD red：新增 Prompt 测试首次失败，缺少 OK/好嘞承诺词、完成态词库、群聊 @ 当前用户规则和 `action: complete` 输出约束",
+      "pnpm test server/arrangementParser.test.mjs src/features/arrangements/arrangementLogic.test.ts 通过，2 个测试文件 18 个测试通过",
+      "pnpm test 通过，2 个测试文件 18 个测试通过",
+      "pnpm lint 通过",
+      "pnpm build 通过",
+      "pnpm verify:answer 通过",
+    ],
+  },
+  {
+    timestamp: "2026-05-17 21:59:41 CST (+0800)",
+    userInput:
+      "截图反馈“今天晚上 10 点钟去洗漱 / 今天晚上 10 点面谈”生成后在安排里显示为 20:00 且已过，询问“这是什么情况”。",
+    aiFinalOutput:
+      "已定位根因：时间解析逻辑中中文时间关键字存在乱码，且钟点正则没有覆盖“10 点钟”这种数字和“点”之间有空格的写法，导致“今天晚上 10 点钟”没有命中明确钟点，退回到“晚上”的默认 20:00。已将安排时间解析逻辑恢复为正常中文，并让正则支持 `10点`、`10 点`、`10点钟`、`10 点钟`、`10:30` 等写法；新增回归测试确认“今天晚上 10 点钟去洗漱”解析为 22:00。",
+    changedFiles: [
+      "src/features/arrangements/logic.ts",
+      "src/features/arrangements/arrangementLogic.test.ts",
+      "docs/codex-logs/candidate-黄俊康-吴彦祖-23214-20260516T145641-59367283.md",
+      "src/data/aiConversationLog.ts",
+    ],
+    verification: [
+      "TDD red：新增“今天晚上 10 点钟去洗漱”测试首次失败，实际解析为 20:00，期望 22:00",
+      "pnpm test src/features/arrangements/arrangementLogic.test.ts 通过，15 个测试通过",
+      "pnpm test 通过，2 个测试文件 19 个测试通过",
+      "pnpm lint 通过",
+      "pnpm build 通过",
+    ],
+  },
+  {
+    timestamp: "2026-05-17 22:11:57 CST (+0800)",
+    userInput:
+      "差不多了，帮我做投到 GitHub 上面前的最终检查，检查 README 有没有写我没有的功能并进行优化。",
+    aiFinalOutput:
+      "已完成 GitHub 前检查与 README 优化：根 `README.md` 改为项目说明、运行方式、本地测试入口、已实现功能、AI 识别范围、时间与来源、当前边界和验证命令；移除原先内嵌的大段原始需求，避免把未实现规划误写成已实现功能。同步重写 `docs/arrangements-feature-readme.md`，明确已实现能力和当前未实现边界，包括不支持账号系统、云数据库、真实通知、第三方日历同步、循环提醒真实调度、群安排总览、对方设备双向安排写入和 AI 直接代用户执行任务。检查结果：无 Git remote，暂不能直接 push；无 `.env` 文件；未发现真实 `sk-` API Key；演示模块目录不存在，相关命中只保留在历史日志中。",
+    changedFiles: [
+      "README.md",
+      "docs/arrangements-feature-readme.md",
+      "docs/codex-logs/candidate-黄俊康-吴彦祖-23214-20260516T145641-59367283.md",
+      "src/data/aiConversationLog.ts",
+    ],
+    verification: [
+      "README 与功能说明已明确区分“已实现”和“当前未实现”",
+      "rg 检查 README 与功能说明中的未实现能力均位于边界说明内",
+      "rg sk- 密钥扫描未发现真实 API Key",
+      "Get-ChildItem .env* 未发现本地环境文件",
+      "Test-Path src/features/arrangementDemo 返回 False",
+      "git remote -v 为空，当前未配置 GitHub remote",
+      "pnpm test 通过，2 个测试文件 19 个测试通过",
+      "pnpm lint 通过",
+      "pnpm build 通过",
+      "pnpm verify:answer 通过",
+    ],
+  },
+  {
+    timestamp: "2026-05-17 22:16:17 CST (+0800)",
+    userInput:
+      "要求将 `docs/arrangements-feature-readme.md` 的内容写进 GitHub 首页 README，并把整个项目推送到 GitHub；随后明确“项目公开即可”。",
+    aiFinalOutput:
+      "已将「安排」模块功能说明直接整合进根 `README.md`，GitHub 仓库首页会展示完整模块说明、已实现能力、AI 识别范围、时间处理、当前未实现边界、本地测试入口和验证命令。计划使用当前已登录的 GitHub CLI 账号 `asdasndsfasd-alt` 创建或连接公开仓库 `ArkmeDemo-main`，提交当前完整项目并推送到 GitHub。",
+    changedFiles: [
+      "README.md",
+      "docs/codex-logs/candidate-黄俊康-吴彦祖-23214-20260516T145641-59367283.md",
+      "src/data/aiConversationLog.ts",
+    ],
+    verification: [
+      "gh --version 可用",
+      "gh auth status 显示已登录 GitHub 账号 asdasndsfasd-alt",
+      "git remote -v 为空，当前尚未配置 origin",
+      "rg sk- 密钥扫描未发现真实 API Key",
+      "pnpm verify:answer 通过",
+    ],
+  },
 ];

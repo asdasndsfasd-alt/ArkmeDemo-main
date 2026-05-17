@@ -152,6 +152,22 @@ describe("arrangement domain logic", () => {
     );
   });
 
+  it("resolves explicit evening clock text as PM time", () => {
+    const now = new Date("2026-05-17T08:00:00+08:00").getTime();
+
+    expect(resolveArrangementDueAt("晚上10点提醒我去开周会", now)).toBe(
+      new Date("2026-05-17T22:00:00+08:00").getTime()
+    );
+  });
+
+  it("resolves explicit Chinese 点钟 evening text as PM time", () => {
+    const now = new Date("2026-05-17T08:00:00+08:00").getTime();
+
+    expect(resolveArrangementDueAt("今天晚上 10 点钟去洗漱", now)).toBe(
+      new Date("2026-05-17T22:00:00+08:00").getTime()
+    );
+  });
+
   it("orders drawer arrangements by concrete time and hides expired items", () => {
     const now = new Date("2026-05-17T08:00:00+08:00").getTime();
     const expired = { ...item("old", "expired", "07:50"), dueAt: now - 10 * 60 * 1000 };
@@ -269,5 +285,29 @@ describe("arrangement domain logic", () => {
     expect(() => parseArrangementResponse("```json\n{}\n```")).toThrow(
       "模型没有返回严格 JSON"
     );
+  });
+
+  it("parses model completion actions for existing arrangements", () => {
+    const parsed = parseArrangementResponse(
+      JSON.stringify({
+        reply: "已标记完成",
+        arrangement: {
+          hasArrangement: true,
+          action: "complete",
+          title: "提醒开会",
+          timeText: "晚上 10 点",
+          status: "done",
+          sourceText: "用户 A 说会议已经开完了",
+          mergeCandidateId: "meeting-1",
+        },
+      })
+    );
+
+    expect(parsed.arrangement.hasArrangement).toBe(true);
+    if (parsed.arrangement.hasArrangement) {
+      expect(parsed.arrangement.action).toBe("complete");
+      expect(parsed.arrangement.status).toBe("done");
+      expect(parsed.arrangement.mergeCandidateId).toBe("meeting-1");
+    }
   });
 });

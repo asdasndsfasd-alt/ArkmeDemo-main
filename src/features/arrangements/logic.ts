@@ -49,7 +49,6 @@ function parseChineseNumber(value: string) {
   const numberByText: Record<string, number> = {
     一: 1,
     一个: 1,
-    兩: 2,
     两: 2,
     二: 2,
     三: 3,
@@ -61,7 +60,7 @@ function parseChineseNumber(value: string) {
     九: 9,
     十: 10,
   };
-  return numberByText[normalized];
+  return numberByText[normalized] ?? 0;
 }
 
 export function resolveArrangementDueAt(timeText: string, baseTime = Date.now()): number | undefined {
@@ -77,7 +76,18 @@ export function resolveArrangementDueAt(timeText: string, baseTime = Date.now())
   if (text.includes("明天")) due.setDate(base.getDate() + 1);
   if (text.includes("后天")) due.setDate(base.getDate() + 2);
 
-  if (text.includes("早上") || text.includes("上午")) {
+  const clockMatch = text.match(
+    /(\d{1,2})\s*(?:[:：]\s*(\d{1,2})|点(?:钟)?\s*(?:(\d{1,2})分?)?)/
+  );
+  if (clockMatch) {
+    const rawHour = Number(clockMatch[1]);
+    const minute = Number(clockMatch[2] || clockMatch[3] || 0);
+    const hour =
+      (text.includes("下午") || text.includes("晚上") || text.includes("今晚")) && rawHour < 12
+        ? rawHour + 12
+        : rawHour;
+    due.setHours(hour, minute, 0, 0);
+  } else if (text.includes("早上") || text.includes("上午")) {
     due.setHours(8, 0, 0, 0);
   } else if (text.includes("中午")) {
     due.setHours(12, 0, 0, 0);
@@ -85,13 +95,8 @@ export function resolveArrangementDueAt(timeText: string, baseTime = Date.now())
     due.setHours(15, 0, 0, 0);
   } else if (text.includes("晚上") || text.includes("今晚")) {
     due.setHours(20, 0, 0, 0);
-  } else {
-    const clockMatch = text.match(/(\d{1,2})[:：点](\d{1,2})?/);
-    if (clockMatch) {
-      due.setHours(Number(clockMatch[1]), Number(clockMatch[2] || 0), 0, 0);
-    } else if (!text.includes("明天") && !text.includes("后天") && !text.includes("今天")) {
-      return undefined;
-    }
+  } else if (!text.includes("明天") && !text.includes("后天") && !text.includes("今天")) {
+    return undefined;
   }
 
   return due.getTime();
@@ -173,12 +178,10 @@ export function groupArrangements(items: ArrangementItem[]): ArrangementGroups {
       groups.done.push(item);
       return;
     }
-
     if (item.status === "pending") {
       groups.pending.push(item);
       return;
     }
-
     if (item.status === "snoozed") {
       groups.snoozed.push(item);
       return;
@@ -189,12 +192,10 @@ export function groupArrangements(items: ArrangementItem[]): ArrangementGroups {
       groups.today.push(item);
       return;
     }
-
     if (isTodayTimeText(item.timeText)) {
       groups.today.push(item);
       return;
     }
-
     groups.upcoming.push(item);
   });
 
@@ -223,17 +224,14 @@ export function groupModuleArrangements(
       groups.done.push(item);
       return;
     }
-
     if (item.status === "snoozed" || isExpiredArrangement(item, now)) {
       groups.snoozed.push({ ...item, status: "snoozed" });
       return;
     }
-
     if (item.status === "pending") {
       groups.pending.push(item);
       return;
     }
-
     groups.recent.push(item);
   });
 
@@ -279,8 +277,7 @@ export function updateArrangementDetails(
     conversationLabel: input.sourceLabel,
   };
   const futureDueAt = input.dueAt > now;
-  const nextStatus =
-    item.status === "snoozed" && futureDueAt ? "scheduled" : item.status;
+  const nextStatus = item.status === "snoozed" && futureDueAt ? "scheduled" : item.status;
 
   return {
     ...item,
@@ -335,7 +332,7 @@ export function selectDrawerArrangements(
     .filter((item) => item.status === "pending" || item.status === "scheduled")
     .map((item) => ({
       item,
-      dueAt: item.dueAt,
+      dueAt: item.dueAt ?? resolveArrangementDueAt(item.timeText, item.createdAt),
     }))
     .filter(({ dueAt }) => !dueAt || dueAt > now)
     .sort((a, b) => {
@@ -347,45 +344,6 @@ export function selectDrawerArrangements(
     .slice(0, limit)
     .map(({ item, dueAt }) => (dueAt && !item.dueAt ? { ...item, dueAt } : item));
 }
-
-function _computeArrangementBarStateLegacy(
-  items: ArrangementItem[],
-  transientStatus?: "detecting" | "absorbing",
-  _options: { showTodaySummary?: boolean } = {}
-): ArrangementBarState {
-  if (transientStatus === "detecting") {
-    return { status: "detecting", displayText: "正在整理安排" };
-  }
-
-  if (transientStatus === "absorbing") {
-    return { status: "absorbing", displayText: "已收进安排" };
-  }
-
-  const activeItems = items
-    .filter((item) => item.status === "pending" || item.status === "scheduled")
-    .sort(byClosestArrangement);
-
-  if (activeItems.length === 0) {
-    return { status: "empty", displayText: emptyBarText };
-  }
-
-  if (activeItems.length === 1) {
-    const [active] = activeItems;
-    return {
-      status: "active",
-      displayText: [active.timeText, active.title].filter(Boolean).join(" · "),
-      activeArrangementId: active.id,
-    };
-  }
-
-  const todayCount = activeItems.filter((item) => isTodayTimeText(item.timeText)).length;
-  return {
-    status: "multiple",
-    displayText: todayCount > 0 ? `今天 ${todayCount} 项安排` : `近期 ${activeItems.length} 项安排`,
-  };
-}
-
-void _computeArrangementBarStateLegacy;
 
 export function computeArrangementBarState(
   items: ArrangementItem[],
@@ -466,7 +424,16 @@ export function parseArrangementResponse(raw: string): ArrangementModelResponse 
     throw new Error("模型返回缺少 hasArrangement");
   }
 
-  const status = arrangement.status === "pending" ? "pending" : "scheduled";
+  const action =
+    arrangement.action === "merge" || arrangement.action === "complete"
+      ? arrangement.action
+      : "create";
+  const status =
+    action === "complete" || arrangement.status === "done"
+      ? "done"
+      : arrangement.status === "pending"
+        ? "pending"
+        : "scheduled";
   if (typeof arrangement.title !== "string" || !arrangement.title.trim()) {
     throw new Error("模型返回缺少 title");
   }
@@ -475,6 +442,7 @@ export function parseArrangementResponse(raw: string): ArrangementModelResponse 
     reply: response.reply,
     arrangement: {
       hasArrangement: true,
+      action,
       title: arrangement.title.trim().slice(0, 24),
       timeText: typeof arrangement.timeText === "string" ? arrangement.timeText.trim() : "",
       status,
